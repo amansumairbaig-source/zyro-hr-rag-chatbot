@@ -1,0 +1,22 @@
+# Secrets and environment files
+.env
+.env.*
+.streamlit/secrets.toml
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Local datasets and policy documents
+data/*.pdf
+*.pdf
+
+# Streamlit
+.streamlit/
+
+# OS/editor
+.DS_Store
+.vscode/
+.idea/
