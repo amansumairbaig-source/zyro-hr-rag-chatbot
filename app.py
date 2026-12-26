@@ -9,6 +9,7 @@ from langchain_core.documents import Document
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.runnables import RunnablePassthrough
+from langsmith import traceable
 from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from pypdf import PdfReader
@@ -136,8 +137,15 @@ def GroqChatModel():
         max_tokens=700,
     )
 
+@traceable(name="hr_guardrail_decision", run_type="chain")
+def trace_guardrail_decision(question, decision):
+    # Keep refusal decisions visible in LangSmith without sending policy text.
+    return decision
+
 def answer_question(question, vector_store):
+    configure_langsmith()
     if is_explicitly_out_of_scope(question):
+        trace_guardrail_decision(question, "keyword_guardrail")
         return (
             "I can only help with Zyro Dynamics HR policy questions. "
             "Please ask about a company HR policy, such as leave, attendance, "
@@ -148,6 +156,7 @@ def answer_question(question, vector_store):
     # explicit keyword list. Threshold is a tunable starting point, not a guarantee.
     scored = vector_store.similarity_search_with_relevance_scores(question, k=1)
     if not scored or scored[0][1] < MIN_RELEVANCE:
+        trace_guardrail_decision(question, "retrieval_relevance_guardrail")
         return (
             "I couldn't find sufficiently relevant information in the available "
             "Zyro Dynamics HR policy documents. Please contact HR for clarification."
@@ -156,12 +165,12 @@ def answer_question(question, vector_store):
     chain, retriever = build_rag_chain(vector_store)
     source_docs = retriever.invoke(question)
     if not source_docs:
+        trace_guardrail_decision(question, "empty_retrieval_guardrail")
         return (
             "I couldn't find relevant information in the available HR policy "
             "documents. Please contact HR for clarification."
         ), [], "empty_retrieval_guardrail"
 
-    configure_langsmith()
     answer = chain.invoke(question)
     return answer, source_docs, "answered"
 
