@@ -1,116 +1,106 @@
-# Zyro Dynamics HR Help Desk — Intelligent RAG
+# Zyro Dynamics HR Help Desk — NxtWave Intelligent RAG Challenge
 
-An HR policy question-answering project built with Retrieval-Augmented Generation (RAG). The project has a Kaggle notebook prototype and a Streamlit application. It extracts text from HR policy PDFs, splits the text into overlapping chunks, creates semantic embeddings, retrieves relevant passages, and uses Groq to generate answers grounded in the supplied policies.
+A Retrieval-Augmented Generation (RAG) HR policy assistant for Zyro Dynamics Pvt. Ltd. This repository contains the original Kaggle submission snapshot and a separate **NxtWave-compliance development branch** implementing the requested FAISS, MMR, LCEL, source-citation, guardrail, and LangSmith features.
 
 ## Project links
 
-- **Kaggle notebook:** [Open the project notebook](https://www.kaggle.com/code/amansumairbaig/notebookfb224126e6?scriptVersionId=387999543)
-- **Streamlit application:** [Open the HR Help Desk](https://zyro-hr-rag-chatbot-njhcpbvm6kjcf57vbyw6mw.streamlit.app/)
-- **GitHub repository:** [View source code](https://github.com/amansumairbaig-source/zyro-hr-rag-chatbot)
+- **Original Kaggle notebook / submitted result:** [Open Kaggle notebook](https://www.kaggle.com/code/amansumairbaig/notebookfb224126e6?scriptVersionId=387999543)
+- **Development notebook:** [nxtwave_compliant_notebook.ipynb](https://github.com/amansumairbaig-source/zyro-hr-rag-chatbot/blob/nxtwave-compliance/nxtwave_compliant_notebook.ipynb)
+- **Development Streamlit app source:** [app.py on nxtwave-compliance](https://github.com/amansumairbaig-source/zyro-hr-rag-chatbot/blob/nxtwave-compliance/app.py)
+- **Existing deployed app:** [Open Streamlit app](https://zyro-hr-rag-chatbot-njhcpbvm6kjcf57vbyw6mw.streamlit.app/)
+- **Repository:** [GitHub](https://github.com/amansumairbaig-source/zyro-hr-rag-chatbot)
 
-## Features
+## NxtWave requirement mapping in the development branch
 
-- Upload multiple authorized HR policy PDFs through the Streamlit interface.
-- Extract PDF text with PyPDF.
-- Split extracted text into overlapping chunks.
-- Create embeddings with `sentence-transformers/all-MiniLM-L6-v2`.
-- Retrieve relevant passages using cosine similarity (top 5).
-- Apply question-aware source filtering for selected policy topics.
-- Generate policy-grounded responses using the Groq API.
-- Display retrieved source filenames and relevance scores.
-- Refuse a small set of explicitly detected unrelated topics and acknowledge when no eligible policy passages are available.
+| Requirement | Implementation |
+|---|---|
+| Load all 11 HR policy PDFs | Kaggle notebook reads the competition corpus; Streamlit requires 11 uploaded PDFs |
+| Chunk documents | RecursiveCharacterTextSplitter; 1,200 characters with 200 overlap |
+| Embeddings | sentence-transformers/all-MiniLM-L6-v2 |
+| Vector store | FAISS |
+| Retrieval | MMR with k=5, fetch_k=20, lambda_mult=0.5 |
+| RAG chain | LangChain Expression Language (LCEL) |
+| Grounded generation | Groq ChatGroq model with policy-only prompt |
+| Out-of-scope handling | Explicit topic checks plus semantic relevance gate and no-evidence refusal |
+| Source citations | Original PDF filename and 1-based page number |
+| Tracing | LangSmith project name: zyro-rag-challenge; guardrail decisions are traceable |
+| Competition output | Validates exactly 20 rows and question_id/answer columns |
 
-## Streamlit application architecture
-
-The Streamlit app uses the following pipeline:
+## Development architecture
 
 ```text
-HR policy PDFs uploaded by the user
-             |
-             v
-PDF text extraction (pypdf)
-             |
-             v
-Word-based chunking (800 words, 150-word overlap)
-             |
-             v
+11 HR policy PDFs
+      |
+      v
+Page-aware PDF extraction (pypdf / PyPDFLoader)
+      |
+      v
+Recursive chunking (1,200 chars / 200 overlap)
+      |
+      v
 Sentence Transformer embeddings
-             |
-             v
-Cosine-similarity retrieval (top 5)
-             |
-             v
-Groq LLM with policy-only prompt
-             |
-             v
-Answer with source filename references
+      |
+      v
+FAISS vector store
+      |
+      v
+MMR retriever (k=5, fetch_k=20, lambda=0.5)
+      |
+      v
+LCEL RAG chain
+      |
+      v
+Groq LLM — grounded answer with PDF + page citation
+      |
+      v
+Streamlit chat UI + LangSmith traces
 ```
-
-The Kaggle notebook is a separate prototype. Its current chunking function uses **1,200 characters with 200 characters of overlap**. Do not confuse those notebook settings with the Streamlit app's 800-word / 150-word settings.
 
 ## Run locally
 
-1. Clone this repository.
-2. Create and activate a Python virtual environment.
+1. Clone the repository and switch to the `nxtwave-compliance` branch.
+2. Create a Python virtual environment.
 3. Install dependencies:
 
    ```bash
    pip install -r requirements.txt
    ```
 
-4. Set your Groq API key as an environment variable.
-
-   **Windows PowerShell**
-   ```powershell
-   $env:GROQ_API_KEY="your-groq-api-key"
-   ```
-
-   **macOS/Linux**
-   ```bash
-   export GROQ_API_KEY="your-groq-api-key"
-   ```
-
-5. Start the app:
+4. Set the required environment variable `GROQ_API_KEY`. For LangSmith tracing, also set `LANGCHAIN_API_KEY` and optionally `LANGCHAIN_PROJECT=zyro-rag-challenge`.
+5. Run:
 
    ```bash
    streamlit run app.py
    ```
 
-6. Upload the authorized HR policy PDFs in the sidebar and select **Process policy documents**.
+6. Upload exactly 11 authorized HR policy PDFs and click **Build FAISS knowledge base**.
 
-## Deploy on Streamlit Community Cloud
+## Streamlit Community Cloud configuration
 
-1. Create an app from this GitHub repository in [Streamlit Community Cloud](https://share.streamlit.io/).
-2. Set the main file path to `app.py`.
-3. In the app's **Settings → Secrets**, add:
+Deploy the `nxtwave-compliance` branch with `app.py` as the main file. Add these values in **App Settings → Secrets**:
 
-   ```toml
-   GROQ_API_KEY = "your-groq-api-key"
-   ```
+```toml
+GROQ_API_KEY = "your-groq-api-key"
+LANGCHAIN_API_KEY = "your-langsmith-api-key"
+LANGCHAIN_PROJECT = "zyro-rag-challenge"
+```
 
-4. Deploy the app, then upload the authorized PDFs through the sidebar.
+Never commit real keys or policy PDFs.
 
-## Security and data handling
+## Kaggle notebook setup
 
-- Never commit API keys, `.env` files, Streamlit secrets, or private policy PDFs.
-- The repository does not include the challenge's internal-use policy documents.
-- Only upload policy documents you are authorized to process.
-- The Streamlit app keeps the searchable index in session state; it is not persisted as a hosted vector database.
+Open `nxtwave_compliant_notebook.ipynb` in Kaggle with the Intelligent RAG Challenge competition dataset attached. Enable Internet if required for installing dependencies and downloading the embedding model. Add `GROQ_API_KEY` and `LANGCHAIN_API_KEY` under Kaggle Secrets. Run the notebook from top to bottom and verify the LangSmith project before relying on trace evidence.
+
+The notebook writes `/kaggle/working/submission.csv` and checks the required 20-row schema. This development notebook is separate from the previously submitted notebook and does not change the existing Kaggle score.
+
+## Important validation notes
+
+- The relevance threshold is a starting value and must be checked against the three sample questions; tune it if it rejects valid HR questions or allows unrelated questions.
+- LangSmith traces are only available after a valid `LANGCHAIN_API_KEY` is configured and a traced run completes.
+- Page citations depend on the PDF text extraction preserving the page metadata. Scanned image-only PDFs may require OCR.
 - Do not enter real employee personal, payroll, medical, or other confidential information into a public demo.
+- Verify the deployed Streamlit app after deploying this branch; a GitHub code update alone does not update an existing deployment if it tracks another branch.
 
-## Important limitations
+## Preserved original submission
 
-- The app uses an in-memory index and rebuilds it when documents are processed in a session.
-- Retrieval uses cosine similarity; it does not use FAISS, ChromaDB, or MMR.
-- The unrelated-question guard is a small keyword-based safeguard, not a general-purpose scope classifier.
-- Source display shows filenames and relevance scores; it does not provide page-number or line-level citations.
-- Similarity scores do not prove that a passage answers a question. Verify important HR decisions against the official policy and HR team.
-- The model may make mistakes. Treat the app as a demonstration, not as a replacement for the official HR function.
-
-## Technology stack
-
-Python · Streamlit · Sentence Transformers · scikit-learn · PyPDF · Groq API
-
-## Project status
-
-The Kaggle notebook prototype performs PDF extraction, chunking, embeddings, cosine-similarity retrieval, Groq-based answer generation, and preparation/structural validation of the competition answer CSV. The Streamlit application provides an interactive PDF-upload and HR question-answering interface. The deployed application should be smoke-tested before presenting it as live and working.
+The existing Kaggle submission notebook and its prior score are intentionally kept unchanged. The new branch and `nxtwave_compliant_notebook.ipynb` are for compliance improvements and validation before any future resubmission.
